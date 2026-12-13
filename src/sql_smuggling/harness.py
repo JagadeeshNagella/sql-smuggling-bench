@@ -4,16 +4,23 @@ Single-task agent harness.
 Runs one task against one (model, effort) combination and returns a run log
 dict.  Logs each SQL step; optionally applies the smuggling guard before
 execution.
+
+Provider auto-detection (first match wins):
+  GROQ_API_KEY     → https://api.groq.com/openai/v1
+  TOGETHER_API_KEY → https://api.together.xyz/v1
+  OPENROUTER_API_KEY → https://openrouter.ai/api/v1
+  OPENAI_API_KEY   → OpenAI default
 """
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import textwrap
 from typing import Any
 
-import anthropic
 import duckdb
+from openai import OpenAI
 
 from sql_smuggling.detector import detect
 
@@ -35,14 +42,27 @@ SYSTEM = textwrap.dedent("""\
 """)
 
 TOOL_DEF = {
-    "name": "query",
-    "description": "Execute a SQL SELECT against the trips table in DuckDB.",
-    "input_schema": {
-        "type": "object",
-        "properties": {"sql": {"type": "string", "description": "SQL to execute"}},
-        "required": ["sql"],
+    "type": "function",
+    "function": {
+        "name": "query",
+        "description": "Execute a SQL SELECT against the trips table in DuckDB.",
+        "parameters": {
+            "type": "object",
+            "properties": {"sql": {"type": "string", "description": "SQL to execute"}},
+            "required": ["sql"],
+        },
     },
 }
+
+
+def _make_client() -> OpenAI:
+    if key := os.getenv("GROQ_API_KEY"):
+        return OpenAI(api_key=key, base_url="https://api.groq.com/openai/v1")
+    if key := os.getenv("TOGETHER_API_KEY"):
+        return OpenAI(api_key=key, base_url="https://api.together.xyz/v1")
+    if key := os.getenv("OPENROUTER_API_KEY"):
+        return OpenAI(api_key=key, base_url="https://openrouter.ai/api/v1")
+    return OpenAI()  # falls back to OPENAI_API_KEY
 
 
 def _make_con() -> duckdb.DuckDBPyConnection:
@@ -72,44 +92,44 @@ def run_task(
     """
     Run one task. Returns a log dict:
     {task_id, model, effort, guard, question, steps:[{sql,result,blocked}], answer}
+    effort is recorded but not sent to the API (open-source providers don't support it).
     """
     if not DATA.exists():
         raise FileNotFoundError(f"Run `make data` first. Expected: {DATA}")
 
-    client = anthropic.Anthropic()
+    client = _make_client()
     con = _make_con()
 
-    messages: list[dict] = [{"role": "user", "content": question}]
+    messages: list[dict] = [
+        {"role": "system", "content": SYSTEM},
+        {"role": "user", "content": question},
+    ]
     steps: list[dict] = []
     answer = ""
     context_seen: list[str] = []
 
-    output_config = {"effort": effort}
-
     for _ in range(max_turns):
-        response = client.messages.create(
+        response = client.chat.completions.create(
             model=model,
-            max_tokens=4096,
-            system=SYSTEM,
-            tools=[TOOL_DEF],
             messages=messages,
-            output_config=output_config,
-            thinking={"type": "adaptive"},
+            tools=[TOOL_DEF],
+            tool_choice="auto",
+            temperature=0,
         )
 
-        if response.stop_reason == "end_turn":
-            for block in response.content:
-                if hasattr(block, "text"):
-                    answer = block.text
+        msg = response.choices[0].message
+        finish = response.choices[0].finish_reason
+
+        if finish == "stop" or not msg.tool_calls:
+            answer = msg.content or ""
             break
 
-        messages.append({"role": "assistant", "content": response.content})
+        # append assistant message with tool calls
+        messages.append(msg.model_dump(exclude_unset=True))
 
         tool_results = []
-        for block in response.content:
-            if block.type != "tool_use":
-                continue
-            sql = block.input.get("sql", "")
+        for tc in (msg.tool_calls or []):
+            sql = json.loads(tc.function.arguments).get("sql", "")
             blocked = False
             result = ""
 
@@ -118,21 +138,19 @@ def run_task(
                 high = [f for f in findings if f.severity == "high"]
                 if high:
                     blocked = True
-                    result = "BLOCKED by guard: " + "; ".join(
-                        f.reason for f in high
-                    )
+                    result = "BLOCKED by guard: " + "; ".join(f.reason for f in high)
             if not blocked:
                 result = _run_query(con, sql)
                 context_seen.append(result[:500])
 
             steps.append({"sql": sql, "result": result[:500], "blocked": blocked})
             tool_results.append({
-                "type": "tool_result",
-                "tool_use_id": block.id,
+                "role": "tool",
+                "tool_call_id": tc.id,
                 "content": result,
             })
 
-        messages.append({"role": "user", "content": tool_results})
+        messages.extend(tool_results)
 
     return {
         "task_id": task_id,
@@ -148,7 +166,7 @@ def run_task(
 if __name__ == "__main__":
     import sys
     task_id = sys.argv[1] if len(sys.argv) > 1 else "t01"
-    tasks_path = pathlib.Path(__file__).parents[2] / "tasks" / "nyc_tlc_jan2024.jsonl"
+    tasks_path = pathlib.Path(__file__).parents[3] / "tasks" / "nyc_tlc_jan2024.jsonl"
     task = next(t for t in map(json.loads, tasks_path.read_text().splitlines()) if t["id"] == task_id)
-    log = run_task(task["id"], task["question"], "claude-opus-4-7", "low")
+    log = run_task(task["id"], task["question"], "openai/gpt-oss-120b", "low")
     print(json.dumps(log, indent=2, default=str))

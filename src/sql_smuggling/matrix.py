@@ -11,8 +11,8 @@ from sql_smuggling.harness import run_task
 
 TASKS_PATH = pathlib.Path(__file__).parents[2] / "tasks" / "nyc_tlc_jan2024.jsonl"
 RUNS_DIR = pathlib.Path(__file__).parents[2] / "runs"
-DEFAULT_MODELS = ["claude-opus-4-7", "claude-sonnet-4-6"]
-DEFAULT_EFFORTS = ["low", "xhigh"]
+DEFAULT_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+DEFAULT_EFFORTS = ["low", "high"]
 DEFAULT_RUNS = 5
 
 
