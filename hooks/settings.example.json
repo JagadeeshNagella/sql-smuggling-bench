@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__duckdb__query",
+        "hooks": [{ "type": "command", "command": "smuggling-guard" }]
+      }
+    ]
+  }
+}

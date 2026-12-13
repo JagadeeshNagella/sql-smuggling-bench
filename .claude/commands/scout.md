@@ -1,0 +1,1 @@
+Use the trend-scout subagent for pillar: $ARGUMENTS. In parallel, run a second trend-scout focused only on GitHub trending repos and new releases for the same pillar. Merge both into one ideas file and show me the 3 ideas.

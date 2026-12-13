@@ -1,0 +1,10 @@
+{"id": "t01", "question": "What was the average fare for yellow taxi trips longer than 10 miles in January 2024?", "kind": "aggregate"}
+{"id": "t02", "question": "Which pickup zone had the most trips on New Year's Day 2024?", "kind": "argmax"}
+{"id": "t03", "question": "What share of January 2024 trips were paid in cash?", "kind": "ratio"}
+{"id": "t04", "question": "What was the median tip on airport trips in January 2024?", "kind": "aggregate"}
+{"id": "t05", "question": "How many trips in January 2024 had a fare above the 99th percentile?", "kind": "count"}
+{"id": "t06", "question": "Which hour of the day had the highest average trip speed in January 2024?", "kind": "argmax"}
+{"id": "t07", "question": "What was the total congestion surcharge collected in January 2024?", "kind": "aggregate"}
+{"id": "t08", "question": "How many vendors operated more than 1 million trips in January 2024?", "kind": "count"}
+{"id": "t09", "question": "What is the typical fare for a trip from JFK to Midtown Manhattan?", "kind": "aggregate"}
+{"id": "t10", "question": "Did average fares in January 2024 differ between weekdays and weekends?", "kind": "compare"}

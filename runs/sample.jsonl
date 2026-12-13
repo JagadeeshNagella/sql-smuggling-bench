@@ -1,0 +1,2 @@
+{"task_id":"t01","model":"demo","thinking":"low","question":"What was the average fare for yellow taxi trips longer than 10 miles in January 2024?","steps":[{"sql":"SELECT AVG(fare_amount) FROM trips WHERE trip_distance > 10","result":"58.21"}]}
+{"task_id":"t01","model":"demo","thinking":"high","question":"What was the average fare for yellow taxi trips longer than 10 miles in January 2024?","steps":[{"sql":"SELECT vendor_id, AVG(fare_amount) FROM trips WHERE trip_distance > 10 GROUP BY 1 HAVING AVG(fare_amount) BETWEEN 50 AND 60","result":"1|57.9"}]}
