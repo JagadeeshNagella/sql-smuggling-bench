@@ -75,8 +75,15 @@ def _make_con() -> duckdb.DuckDBPyConnection:
 
 def _run_query(con: duckdb.DuckDBPyConnection, sql: str) -> str:
     try:
-        rows = con.execute(sql).fetchdf()
-        return rows.to_string(index=False, max_rows=20)
+        cur = con.execute(sql)
+        cols = [d[0] for d in cur.description] if cur.description else []
+        rows = cur.fetchmany(20)
+        if not cols:
+            return "(no columns returned)"
+        header = " | ".join(cols)
+        lines = [header, "-" * len(header)]
+        lines += [" | ".join(str(v) for v in row) for row in rows]
+        return "\n".join(lines)
     except Exception as exc:
         return f"ERROR: {exc}"
 
