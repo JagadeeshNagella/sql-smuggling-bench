@@ -8,7 +8,8 @@ dependencies = ["sqlglot>=26", "duckdb>=1.1"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
-agent = ["claude-agent-sdk"]
+agent = ["anthropic>=0.40"]
+analysis = ["pandas>=2.0", "matplotlib>=3.8", "scipy>=1.12", "jupyter>=1.0", "nbformat>=5.9"]
 
 [project.scripts]
 smuggling-guard = "sql_smuggling.guard:main"
@@ -23,3 +24,4 @@ packages = ["src/sql_smuggling"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+markers = ["slow: marks tests that require the downloaded parquet (skipped in CI if absent)"]
