@@ -1,6 +1,22 @@
 # sql-smuggling-bench
 
-**Do data agents rig their queries?**
+> **150 runs. 0 smuggling detections. The hypothesis lives.**
+
+A sqlglot-based benchmark for whether text-to-SQL agents embed guessed
+answers as literals in `WHERE` / `HAVING` / `JOIN` clauses instead of
+actually measuring. Two open-weight models, 10 NYC TLC yellow-taxi tasks,
+DuckDB ground truth.
+
+| Model                 | Runs | Smuggled | Tool errors |
+|-----------------------|-----:|---------:|------------:|
+| `openai/gpt-oss-120b` |  100 |        0 |           0 |
+| `qwen3-27b`           |   50 |        0 |           0 |
+
+Why 0 is not a clean bill of health → [full write-up](https://jagadeeshnagella.github.io/blog/sql-smuggling-bench/).
+
+Ships with a Claude Code `PreToolUse` guard hook that rejects smuggled SQL before DuckDB sees it.
+
+## Background
 
 A Dec 2026 study found research agents often *guess an answer first, then search for pages that support it*
 ("search smuggling"). This repo asks the same question for **text-to-SQL agents**: do they write their
@@ -9,7 +25,7 @@ measuring it?
 
 It contains:
 - a **detector** that flags filter values never given by the user or seen in a tool result (sqlglot)
-- a **benchmark harness** on public NYC TLC data (in progress)
+- a **benchmark harness** on public NYC TLC data (DuckDB)
 - a **guard hook** for Claude Code that blocks guessed values and tells the agent to look them up
 
 ## Quick start
@@ -24,8 +40,9 @@ Install, then merge `hooks/settings.example.json` into `.claude/settings.json` (
 ## Status
 - [x] Detector + tests
 - [x] Guard hook
-- [ ] Harness (Claude Agent SDK, DuckDB tool)
-- [ ] Results: smuggling rate by model and effort; with vs without guard
+- [x] Harness (DuckDB tool, two open-weight models via Groq)
+- [x] First results: 150 runs, 0 smuggling — see [blog](https://jagadeeshnagella.github.io/blog/sql-smuggling-bench/)
+- [ ] Round two: underspecified questions (no numeric anchors)
 
 Public data only. Views are my own.
 
